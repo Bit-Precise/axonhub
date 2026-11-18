@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -139,13 +140,15 @@ func TestConcurrentDownstreamFinalizationKeepsWinningExternalBody(t *testing.T) 
 					log.Error(ctx, "external finalization test panic", log.Cause(err))
 				}
 			}()
-			return svc.UpdateRequestFinalized(ctx, req.ID, request.StatusCompleted, id, map[string]string{"winner": id}, nil)
+			headers := http.Header{"X-Winner": {id}}
+			return svc.UpdateRequestFinalized(ctx, req.ID, request.StatusCompleted, id, map[string]string{"winner": id}, nil, headers)
 		})
 	}
 	require.NoError(t, group.Wait())
 	stored, err := client.Request.Get(ctx, req.ID)
 	require.NoError(t, err)
 	require.True(t, isExternalResponseBodyMarker(stored.ResponseBody))
+	require.JSONEq(t, fmt.Sprintf(`{"X-Winner":[%q]}`, stored.ExternalID), string(stored.ResponseHeaders))
 	body, err := svc.DataStorageService.LoadData(ctx, ds, key)
 	require.NoError(t, err)
 	require.JSONEq(t, fmt.Sprintf(`{"winner":%q}`, stored.ExternalID), string(body))

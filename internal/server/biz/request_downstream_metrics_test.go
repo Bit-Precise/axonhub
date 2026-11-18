@@ -68,7 +68,7 @@ func TestConcurrentDownstreamFinalizationEmitsOnce(t *testing.T) {
 						}
 					}()
 					if finalized {
-						return svc.UpdateRequestFinalized(ctx, req.ID, outcome, "response", []byte(`{"result":"done"}`), nil)
+						return svc.UpdateRequestFinalized(ctx, req.ID, outcome, "response", []byte(`{"result":"done"}`), nil, nil)
 					}
 					return svc.UpdateRequestStatus(ctx, req.ID, request.StatusCanceled)
 				})
@@ -78,7 +78,7 @@ func TestConcurrentDownstreamFinalizationEmitsOnce(t *testing.T) {
 			require.NoError(t, err)
 			// Late callbacks through either path must not change the winning result.
 			require.NoError(t, svc.UpdateRequestStatus(ctx, req.ID, request.StatusFailed))
-			require.NoError(t, svc.UpdateRequestFinalized(ctx, req.ID, request.StatusCompleted, "late", []byte(`{}`), nil))
+			require.NoError(t, svc.UpdateRequestFinalized(ctx, req.ID, request.StatusCompleted, "late", []byte(`{}`), nil, nil))
 			again, err := client.Request.Get(ctx, req.ID)
 			require.NoError(t, err)
 			require.Equal(t, stored.Status, again.Status)

@@ -2517,8 +2517,8 @@ func TestApplyUserAgentPassThrough(t *testing.T) {
 			channelUASetting: nil,
 			globalUAEnabled:  false,
 			clientUA:         "ZCode/3.14.4 (darwin arm64)",
-			outboundUA:       "codex_cli_rs/0.159.0",
-			wantUAHeader:     "codex_cli_rs/0.159.0",
+			outboundUA:       "codex_cli_rs/0.169.1",
+			wantUAHeader:     "codex_cli_rs/0.169.1",
 		},
 		{
 			// Issue #2635: with the switch on the client UA overrides the codex
@@ -2527,7 +2527,7 @@ func TestApplyUserAgentPassThrough(t *testing.T) {
 			channelUASetting: new(true),
 			globalUAEnabled:  false,
 			clientUA:         "ZCode/3.14.4 (darwin arm64)",
-			outboundUA:       "codex_cli_rs/0.159.0",
+			outboundUA:       "codex_cli_rs/0.169.1",
 			wantUAHeader:     "ZCode/3.14.4 (darwin arm64)",
 		},
 	}

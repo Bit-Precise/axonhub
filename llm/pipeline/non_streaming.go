@@ -46,6 +46,13 @@ func (p *pipeline) notStream(
 		return nil, WrapUpstreamError(fmt.Errorf("failed to transform response: %w", err))
 	}
 
+	// Completion middleware persists the upstream outcome. An empty response
+	// must enter the retry path before it can be committed as completed.
+	if p.emptyResponseDetection && !hasResponseContent(llmResp) {
+		p.applyRawErrorResponseMiddlewares(ctx, ErrEmptyResponse)
+		return nil, ErrEmptyResponse
+	}
+
 	// Apply LLM response middlewares
 	llmResp, err = p.applyLlmResponseMiddlewares(ctx, llmResp)
 	if err != nil {

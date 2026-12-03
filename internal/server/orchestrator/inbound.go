@@ -43,6 +43,8 @@ const (
 //
 //nolint:containedctx // Checked.
 type InboundPersistentStream struct {
+	current *httpclient.StreamEvent
+
 	ctx                    context.Context
 	stream                 streams.Stream[*httpclient.StreamEvent]
 	request                *ent.Request
@@ -87,7 +89,7 @@ func NewInboundPersistentStream(
 		closed:          false,
 		closeDone:       make(chan struct{}),
 		state:           state,
-		terminalTracker: NewStreamTerminalTrackerForRequest(request),
+		terminalTracker: NewStreamTerminalTrackerForRequest(request, state),
 		lifecycle:       streamLifecycleFromContext(ctx),
 	}
 
@@ -95,15 +97,26 @@ func NewInboundPersistentStream(
 }
 
 func (ts *InboundPersistentStream) Next() bool {
-	return ts.stream.Next()
+	ts.current = nil
+	if !ts.stream.Next() {
+		return false
+	}
+	ts.recordCurrent()
+	return true
 }
 
 func (ts *InboundPersistentStream) ExpectedStreamChoices() int {
 	return ts.terminalTracker.expectedChoices
 }
 
+// Current is a cached read; repeated reads must not duplicate persisted chunks.
 func (ts *InboundPersistentStream) Current() *httpclient.StreamEvent {
+	return ts.current
+}
+
+func (ts *InboundPersistentStream) recordCurrent() {
 	event := ts.stream.Current()
+	ts.current = event
 	if event != nil {
 		if !ts.downstreamTTFTRecorded && ts.request != nil && hasClientVisibleOutput(event) {
 			attrs := appmetrics.RequestAttributes{
@@ -131,8 +144,6 @@ func (ts *InboundPersistentStream) Current() *httpclient.StreamEvent {
 			}
 		}
 	}
-
-	return event
 }
 
 // hasClientVisibleOutput recognizes output in the downstream wire protocol.

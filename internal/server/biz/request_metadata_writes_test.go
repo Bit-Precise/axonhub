@@ -75,6 +75,13 @@ func TestRequestWritersPreservePayloadColumns(t *testing.T) {
 	require.Equal(t, 7, gotRequest.ChannelID)
 
 	require.NoError(t, svc.UpdateRequestStatus(ctx, req.ID, request.StatusFailed))
-	require.Equal(t, request.StatusFailed, client.Request.GetX(ctx, req.ID).Status)
+	require.Equal(t, request.StatusCompleted, client.Request.GetX(ctx, req.ID).Status, "a late status callback must preserve the terminal outcome")
 	require.JSONEq(t, requestBody, string(client.Request.GetX(ctx, req.ID).RequestBody))
+
+	statusRequest := client.Request.Create().SetModelID("model").SetRequestBody([]byte(requestBody)).
+		SetStatus(request.StatusProcessing).SaveX(ctx)
+	require.NoError(t, svc.UpdateRequestStatus(ctx, statusRequest.ID, request.StatusFailed))
+	failedRequest := client.Request.GetX(ctx, statusRequest.ID)
+	require.Equal(t, request.StatusFailed, failedRequest.Status)
+	require.JSONEq(t, requestBody, string(failedRequest.RequestBody))
 }

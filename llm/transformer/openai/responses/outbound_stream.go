@@ -204,11 +204,7 @@ func (s *responsesOutboundStream) transformStreamChunk(event *httpclient.StreamE
 
 	err := json.Unmarshal(event.Data, &streamEvent)
 	if err != nil {
-		// A few gateways encode error codes as JSON numbers even though the
-		// normal Responses schema uses strings. Preserve the raw error event so
-		// the tolerant parser below can extract its details.
-		if event.Type == string(StreamEventTypeError) ||
-			gjson.GetBytes(event.Data, "type").String() == string(StreamEventTypeError) {
+		if errorEvent := newErrorEventResponseError(event.Data, event.Type); errorEvent != nil {
 			return newResponsesStreamError(event, StreamEvent{Type: StreamEventTypeError})
 		}
 
@@ -994,12 +990,15 @@ func newResponsesStreamError(event *httpclient.StreamEvent, parsed StreamEvent) 
 		Param:   lo.FromPtr(parsed.Param),
 	}
 
-	statusCode := 0
+	statusCode := http.StatusBadGateway
+	var fallback *llm.ResponseError
 	if event != nil && len(event.Data) > 0 {
+		fallback = newErrorEventResponseError(event.Data, string(parsed.Type))
 		root := gjson.ParseBytes(event.Data)
-		statusCode = int(root.Get("status").Int())
-		if statusCode == 0 {
-			statusCode = int(root.Get("error.status").Int())
+		if status, ok := webSocketErrorStatus(root.Get("status").Value()); ok {
+			statusCode = status
+		} else if status, ok := webSocketErrorStatus(root.Get("error.status").Value()); ok {
+			statusCode = status
 		}
 
 		// Prefer a nested provider error object, then tolerate a wrapped
@@ -1063,6 +1062,14 @@ func newResponsesStreamError(event *httpclient.StreamEvent, parsed StreamEvent) 
 		expandNestedResponseErrorDetail(&detail)
 	}
 
+	if fallback != nil {
+		if detail.Message == "" {
+			detail.Message = fallback.Detail.Message
+		}
+		if detail.Type == "" || detail.Type == string(StreamEventTypeError) {
+			detail.Type = fallback.Detail.Type
+		}
+	}
 	if detail.Message == "" {
 		detail.Message = "stream error"
 	}

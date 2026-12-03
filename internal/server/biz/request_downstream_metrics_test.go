@@ -45,7 +45,7 @@ func TestConcurrentDownstreamFinalizationEmitsOnce(t *testing.T) {
 			var arrivals atomic.Int32
 			client.Request.Use(func(next ent.Mutator) ent.Mutator {
 				return ent.MutateFunc(func(ctx context.Context, mutation ent.Mutation) (ent.Value, error) {
-					if mutation.Op() == ent.OpUpdateOne {
+					if mutation.Op().Is(ent.OpUpdate | ent.OpUpdateOne) {
 						if arrivals.Add(1) == 2 {
 							close(ready)
 						}

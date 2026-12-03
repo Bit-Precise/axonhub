@@ -108,17 +108,18 @@ func TestUpstreamModelPersistence_NonStreamingAttempts(t *testing.T) {
 			})
 			require.NoError(t, err)
 			response := &llm.Response{ID: "response-id", Model: attempt.responseModel}
-			// Match the production middleware order: persistence, then model rewrite,
-			// followed by the optional empty-response error and retry.
-			_, err = middleware.OnOutboundLlmResponse(ctx, response)
-			require.NoError(t, err)
-			_, err = mapper.OnOutboundLlmResponse(ctx, response)
-			require.NoError(t, err)
-			require.Equal(t, "client-alias", response.Model)
+			// Empty-response validation precedes completion persistence; accepted
+			// responses are persisted before their model is rewritten for the client.
 			wantStatus := requestexecution.StatusCompleted
 			if attempt.err != nil {
 				middleware.OnOutboundRawError(ctx, attempt.err)
 				wantStatus = requestexecution.StatusFailed
+			} else {
+				_, err = middleware.OnOutboundLlmResponse(ctx, response)
+				require.NoError(t, err)
+				_, err = mapper.OnOutboundLlmResponse(ctx, response)
+				require.NoError(t, err)
+				require.Equal(t, "client-alias", response.Model)
 			}
 
 			saved, err := client.RequestExecution.Get(ctx, state.RequestExec.ID)

@@ -99,6 +99,9 @@ func TestRequestWritersAvoidReadback(t *testing.T) {
 		t.Run(writer.name, func(t *testing.T) {
 			for _, mode := range []string{"normal", "unchanged", "missing"} {
 				t.Run(mode, func(t *testing.T) {
+					driver.zeroAffected = false
+					client.Request.UpdateOneID(req.ID).SetStatus(request.StatusProcessing).SaveX(ctx)
+					client.RequestExecution.UpdateOneID(execution.ID).SetStatus(requestexecution.StatusProcessing).SaveX(ctx)
 					r, e := req, execution
 					driver.zeroAffected = mode == "unchanged"
 					if mode == "missing" {

@@ -44,6 +44,7 @@ type OutboundTransformer struct {
 	baseURL         string
 	alphaSearchPath string
 	installationIDs []string
+	clientVersion   func() string
 
 	// official reports whether the configured upstream is the official Codex
 	// backend (chatgpt.com). Official endpoints always stream SSE, so they keep
@@ -84,6 +85,8 @@ type Params struct {
 	// preserves the downstream installation identity.
 	InstallationIDs []string
 	EndpointPath    string
+	// ClientVersion supplies the current default for each request.
+	ClientVersion func() string
 }
 
 // isOfficialCodexBaseURL reports whether baseURL points at the official Codex
@@ -150,9 +153,17 @@ func NewOutboundTransformer(params Params) (*OutboundTransformer, error) {
 		baseURL:           strings.TrimSuffix(baseURL, "##"),
 		alphaSearchPath:   alphaSearchPath,
 		installationIDs:   params.InstallationIDs,
+		clientVersion:     params.ClientVersion,
 		official:          official,
 		responsesOutbound: ro,
 	}, nil
+}
+
+func (t *OutboundTransformer) defaultClientVersion() string {
+	if t.clientVersion != nil {
+		return t.clientVersion()
+	}
+	return DefaultClientVersion
 }
 
 func (t *OutboundTransformer) APIFormat() llm.APIFormat {
@@ -302,7 +313,8 @@ func (t *OutboundTransformer) TransformRequest(ctx context.Context, llmReq *llm.
 	// the switch is off the upstream sees this Codex-client-like fingerprint
 	// instead of the client's private identity.
 	hreq.Headers.Del("User-Agent")
-	hreq.Headers.Set("User-Agent", codexDefaultUserAgent)
+	defaultVersion := t.defaultClientVersion()
+	hreq.Headers.Set("User-Agent", codexUserAgentPrefix+defaultVersion)
 
 	if rawOriginator != "" {
 		hreq.Headers.Set("Originator", rawOriginator)
@@ -366,6 +378,10 @@ func (t *OutboundTransformer) TransformRequest(ctx context.Context, llmReq *llm.
 
 	if accountID != "" {
 		hreq.Headers.Set("Chatgpt-Account-Id", accountID)
+		if t.isOfficialCodex() && reqCopy.Model == AutoReviewModel && reqCopy.RequestType != llm.RequestTypeCompact {
+			hreq.Headers.Set("X-Codex-Guardian", "reviewer")
+			hreq.Headers.Set("X-Openai-Subagent", "guardian")
+		}
 	}
 
 	if hreq.Headers.Get("Conversation_id") == "" {
@@ -375,7 +391,7 @@ func (t *OutboundTransformer) TransformRequest(ctx context.Context, llmReq *llm.
 	}
 
 	if hreq.Headers.Get("Version") == "" {
-		hreq.Headers.Set("Version", codexDefaultVersion)
+		hreq.Headers.Set("Version", defaultVersion)
 	}
 
 	if len(t.installationIDs) > 0 {

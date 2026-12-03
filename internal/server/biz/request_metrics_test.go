@@ -9,6 +9,7 @@ import (
 
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"golang.org/x/sync/errgroup"
 
@@ -23,10 +24,34 @@ import (
 	appmetrics "github.com/looplj/axonhub/internal/metrics"
 )
 
+// enableMetricsForRequestTest enables the same metric-only metadata reads as
+// production before tests install their manual-reader instruments.
+func enableMetricsForRequestTest(t *testing.T) {
+	t.Helper()
+	previousEnabled := appmetrics.Enabled()
+	previousProvider := otel.GetMeterProvider()
+	previousMeter := appmetrics.Meter
+	provider, err := appmetrics.NewProvider(appmetrics.Config{
+		Enabled: true, Exporter: appmetrics.ExporterConfig{Type: "stdout"},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = provider.Shutdown(context.Background())
+		restored, err := appmetrics.NewProvider(appmetrics.Config{
+			Enabled: previousEnabled, Exporter: appmetrics.ExporterConfig{Type: "stdout"},
+		})
+		require.NoError(t, err)
+		_ = restored.Shutdown(context.Background())
+		otel.SetMeterProvider(previousProvider)
+		appmetrics.Meter = previousMeter
+	})
+}
+
 func TestFailedExecutionEmitsLatency(t *testing.T) {
 	client := enttest.NewEntClient(t, "sqlite3", "file:failed_execution_metrics?mode=memory&_fk=0")
 	defer client.Close()
 	ctx := authz.WithTestBypass(ent.NewContext(t.Context(), client))
+	enableMetricsForRequestTest(t)
 	reader := sdkmetric.NewManualReader()
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
 	previous := appmetrics.Metrics
@@ -69,6 +94,7 @@ func TestConcurrentExecutionFinalizationEmitsOnce(t *testing.T) {
 	ctx := authz.WithTestBypass(ent.NewContext(t.Context(), client))
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
+	enableMetricsForRequestTest(t)
 	reader := sdkmetric.NewManualReader()
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
 	previous := appmetrics.Metrics

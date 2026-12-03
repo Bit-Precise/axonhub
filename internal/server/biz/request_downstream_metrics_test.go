@@ -28,6 +28,7 @@ func TestConcurrentDownstreamFinalizationEmitsOnce(t *testing.T) {
 			defer client.Close()
 			ctx, cancel := context.WithTimeout(authz.WithTestBypass(ent.NewContext(t.Context(), client)), 15*time.Second)
 			defer cancel()
+			enableMetricsForRequestTest(t)
 			reader := sdkmetric.NewManualReader()
 			provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
 			previous := appmetrics.Metrics
@@ -36,7 +37,11 @@ func TestConcurrentDownstreamFinalizationEmitsOnce(t *testing.T) {
 				_ = provider.Shutdown(context.Background())
 			})
 			require.NoError(t, appmetrics.SetupMetrics(provider, "downstream-test"))
-			svc := &RequestService{AbstractService: &AbstractService{db: client}, SystemService: NewSystemService(SystemServiceParams{Ent: client})}
+			svc := &RequestService{
+				AbstractService: &AbstractService{db: client},
+				SystemService:   NewSystemService(SystemServiceParams{Ent: client}),
+				metricClaims:    newRequestMetricClaims(),
+			}
 			req, err := client.Request.Create().SetModelID("requested").SetRequestBody([]byte(`{}`)).
 				SetStatus(request.StatusProcessing).SetStream(true).Save(ctx)
 			require.NoError(t, err)

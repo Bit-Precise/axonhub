@@ -25,6 +25,7 @@ on:
 jobs:
   build_single_arch:
     name: Build & push (release)
+    if: github.repository_owner == 'looplj'
     uses: ./.github/workflows/docker-build.yml
     with:
       mode: release

@@ -10,6 +10,8 @@ import (
 )
 
 // SystemJWTSecretKey identifies the system setting reserved for JWT signing.
+//
+//nolint:gosec // This string names a database setting.
 const SystemJWTSecretKey = "system_jwt_secret_key"
 
 type (

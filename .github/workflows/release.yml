@@ -15,6 +15,7 @@ jobs:
   # Uploading the artifact is the only step that needs actions: write.
   frontend:
     name: Frontend
+    if: github.repository_owner == 'looplj'
     permissions:
       contents: read
       actions: write

@@ -115,7 +115,6 @@ func (t *OutboundTransformer) transformAlphaSearchRequest(ctx context.Context, l
 		if err := t.OverrideInstallationIdentity(request); err != nil {
 			return nil, err
 		}
-		request.SkipInboundHeaderMerge = []string{InstallationIDHeader, TurnMetadataHeader}
 	}
 
 	return request, nil

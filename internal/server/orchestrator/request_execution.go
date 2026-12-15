@@ -21,6 +21,7 @@ import (
 	"github.com/looplj/axonhub/llm/httpclient"
 	"github.com/looplj/axonhub/llm/modelname"
 	"github.com/looplj/axonhub/llm/pipeline"
+	"github.com/looplj/axonhub/llm/transformer/mistral"
 )
 
 // Precompiled regex patterns for sanitizeResponseBody to avoid recompiling on each call.
@@ -392,11 +393,16 @@ func extractHTTPErrorMessage(httpErr *httpclient.Error) string {
 		return message2.String()
 	}
 
-	// Keep the raw provider body when no standard message field exists. This is
-	// what makes gateway-specific errors (for example code -4201 wrappers)
-	// diagnosable instead of reducing them to a generic status line.
-	if body := strings.TrimSpace(string(sanitizeResponseBody(httpErr.Body, errorMatchBodyLimit))); body != "" {
-		return body
+	if msg := mistral.ErrorMessage(httpErr.Body); msg != "" {
+		return msg
+	}
+
+	// Unknown response bodies are kept in diagnostics. Persist a status summary
+	// with the query and fragment removed from the upstream URL.
+	if httpErr.Method != "" && httpErr.URL != "" && httpErr.Status != "" {
+		summary := *httpErr
+		summary.URL = sanitizeUpstreamURL(summary.URL)
+		return summary.Error()
 	}
 
 	if status := strings.TrimSpace(httpErr.Status); status != "" {

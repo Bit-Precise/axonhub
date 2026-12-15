@@ -27,6 +27,18 @@ func TestExtractErrorMessageUsesRetainedHTTPBody(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, *ExtractErrorInfo(err).StatusCode)
 }
 
+func TestExtractErrorMessageSanitizesHTTPStatusSummary(t *testing.T) {
+	err := &httpclient.Error{
+		Method:     http.MethodPost,
+		StatusCode: http.StatusBadGateway,
+		Status:     "502 Bad Gateway",
+		URL:        "https://provider.example/v1/responses?api_key=secret#fragment",
+		Body:       []byte("<html>upstream error</html>"),
+	}
+
+	require.Equal(t, "POST - https://provider.example/v1/responses with status 502 Bad Gateway", ExtractErrorMessage(err))
+}
+
 func TestExtractErrorMessageUsesRawResponsesEvent(t *testing.T) {
 	raw := []byte(`{"type":"error","error":{"code":"invalid_encrypted_content","message":"encrypted content could not be verified"}}`)
 	err := &llm.ResponseError{

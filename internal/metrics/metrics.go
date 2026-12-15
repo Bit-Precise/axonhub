@@ -13,6 +13,7 @@ import (
 
 // _Metrics holds all the metrics for the server.
 type _Metrics struct {
+	realtime *realtimeMetrics
 	// HTTP metrics
 	HTTPRequestCount    metric.Int64Counter
 	HTTPRequestDuration metric.Float64Histogram
@@ -286,6 +287,11 @@ func newMetrics(meter metric.Meter) (*_Metrics, error) {
 		return nil, fmt.Errorf("failed to create axonhub_downstream_ttft_seconds histogram: %w", err)
 	}
 	m.DownstreamTTFT = downstreamTTFT
+
+	m.realtime, err = newRealtimeMetrics(meter)
+	if err != nil {
+		return nil, err
+	}
 
 	return m, nil
 }

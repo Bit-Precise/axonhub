@@ -111,6 +111,7 @@ export function mergeChannelSettingsForUpdate(
   };
 
   return {
+    realtime: pick('realtime', existing?.realtime ?? null),
     extraModelPrefix: pick('extraModelPrefix', existing?.extraModelPrefix ?? ''),
     modelMappings: pick('modelMappings', existing?.modelMappings ?? []),
     autoTrimedModelPrefixes: pick('autoTrimedModelPrefixes', existing?.autoTrimedModelPrefixes ?? []),
@@ -126,6 +127,7 @@ export function mergeChannelSettingsForUpdate(
     passThroughBody: pick('passThroughBody', existing?.passThroughBody ?? null),
     overrideCodexInstallationId: pick('overrideCodexInstallationId', existing?.overrideCodexInstallationId ?? false),
     codexInstallationIdCount: pick('codexInstallationIdCount', existing?.codexInstallationIdCount ?? 1),
+    preferResponsesWebSocket: pick('preferResponsesWebSocket', existing?.preferResponsesWebSocket ?? undefined),
     rateLimit: pick('rateLimit', existing?.rateLimit ?? null),
     retryableStatusCodes: pick('retryableStatusCodes', existing?.retryableStatusCodes ?? []),
     retryableErrorPatterns: pick('retryableErrorPatterns', existing?.retryableErrorPatterns ?? []),

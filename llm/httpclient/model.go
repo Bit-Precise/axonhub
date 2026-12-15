@@ -66,11 +66,13 @@ type Request struct {
 	// inbound request from being merged into this request during MergeInboundRequest.
 	SkipInboundQueryMerge bool `json:"-"`
 
-	// SkipInboundHeaderMerge lists inbound header names that the outbound
-	// transformer owns and must not be overwritten during MergeInboundRequest.
-	// Header matching is case-insensitive.
-	SkipInboundHeaderMerge []string                           `json:"-"`
-	OnResponseHeaders      func(context.Context, http.Header) `json:"-"`
+	// SkipInboundHeaderFilter when non-nil, prevents matching inbound headers
+	// (passed in http.CanonicalHeaderKey form) from being merged during
+	// MergeInboundRequest, avoiding in-place mutation of shared inbound headers
+	// across retries and channel switches.
+	SkipInboundHeaderFilter func(canonicalKey string) bool `json:"-"`
+
+	OnResponseHeaders func(context.Context, http.Header) `json:"-"`
 }
 
 func (r *Request) ObserveResponseHeaders(ctx context.Context, headers http.Header) {

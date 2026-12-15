@@ -398,10 +398,6 @@ func (t *OutboundTransformer) TransformRequest(ctx context.Context, llmReq *llm.
 		if err := t.OverrideInstallationIdentity(hreq); err != nil {
 			return nil, fmt.Errorf("override codex installation identity: %w", err)
 		}
-		hreq.SkipInboundHeaderMerge = append(hreq.SkipInboundHeaderMerge,
-			InstallationIDHeader,
-			TurnMetadataHeader,
-		)
 	}
 
 	return hreq, nil

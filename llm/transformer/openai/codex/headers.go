@@ -173,6 +173,9 @@ func (t *OutboundTransformer) OverrideInstallationIdentity(request *httpclient.R
 		request.Headers = make(http.Header)
 	}
 	request.Headers.Del(InstallationIDHeader)
+	request.SkipInboundHeaderFilter = func(canonicalKey string) bool {
+		return canonicalKey == InstallationIDHeader || canonicalKey == TurnMetadataHeader
+	}
 
 	sessionID := GetSessionIDFromHeaders(request.Headers)
 	if sessionID == "" {
